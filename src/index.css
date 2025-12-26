@@ -1,0 +1,83 @@
+@import 'tailwindcss';
+
+@layer theme {
+    :root {
+        --color-primary: #137fec;
+        --color-background-light: #f6f7f8;
+        --color-card-light: #ffffff;
+        --color-text-main: #111418;
+        --color-text-secondary: #617589;
+        --color-border-light: #dbe0e6;
+    }
+}
+
+@layer utilities {
+    .bg-card-light {
+        background-color: var(--color-card-light);
+    }
+
+    .bg-background-light {
+        background-color: var(--color-background-light);
+    }
+
+    .text-text-main {
+        color: var(--color-text-main);
+    }
+
+    .text-text-secondary {
+        color: var(--color-text-secondary);
+    }
+
+    .border-border-light {
+        border-color: var(--color-border-light);
+    }
+
+    .bg-primary {
+        background-color: var(--color-primary);
+    }
+
+    .text-primary {
+        color: var(--color-primary);
+    }
+
+    .font-display {
+        font-family: 'Inter', sans-serif;
+    }
+}
+
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}
+
+/* Custom scrollbar for receipt image container */
+.custom-scrollbar::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background-color: #cbd5e1;
+    border-radius: 4px;
+}
+
+.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+    background-color: #334155;
+}
