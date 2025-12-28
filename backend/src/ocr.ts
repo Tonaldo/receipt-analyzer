@@ -85,36 +85,49 @@ function parseTextractResults(expenseResult: any, textResult: any): ReceiptAnaly
     if (expenseResult.ExpenseDocuments && expenseResult.ExpenseDocuments.length > 0) {
         const expense = expenseResult.ExpenseDocuments[0];
 
-        expense.SummaryFields?.forEach((field: any) => {
-            const type = field.Type?.Text?.toLowerCase();
-            const value = field.ValueDetection?.Text;
+        if (expense.SummaryFields && Array.isArray(expense.SummaryFields)) {
+            const maxFields = 100;
+            const fields = expense.SummaryFields.slice(0, maxFields);
 
-            if (!value) return;
+            for (const field of fields) {
+                const type = field.Type?.Text?.toLowerCase();
+                const value = field.ValueDetection?.Text;
 
-            switch (type) {
-                case "vendor_name":
-                case "merchant_name":
-                    analysis.vendor = value;
-                    break;
-                case "receipt_date":
-                case "invoice_date":
-                    analysis.date = parseDate(value);
-                    break;
-                case "total":
-                case "invoice_receipt_total":
-                    analysis.total = parseAmount(value);
-                    break;
-                case "tax":
-                case "vat":
-                    analysis.vat = parseAmount(value);
-                    break;
+                if (!value) continue;
+
+                switch (type) {
+                    case "vendor_name":
+                    case "merchant_name":
+                        analysis.vendor = value;
+                        break;
+                    case "receipt_date":
+                    case "invoice_date":
+                        analysis.date = parseDate(value);
+                        break;
+                    case "total":
+                    case "invoice_receipt_total":
+                        analysis.total = parseAmount(value);
+                        break;
+                    case "tax":
+                    case "vat":
+                        analysis.vat = parseAmount(value);
+                        break;
+                }
             }
-        });
+        }
 
-        if (expense.LineItemGroups) {
+        if (expense.LineItemGroups && Array.isArray(expense.LineItemGroups)) {
             analysis.items = [];
-            expense.LineItemGroups.forEach((group: any) => {
-                group.LineItems?.forEach((item: any) => {
+            const maxGroups = 50;
+            const groups = expense.LineItemGroups.slice(0, maxGroups);
+
+            for (const group of groups) {
+                if (!group.LineItems || !Array.isArray(group.LineItems)) continue;
+
+                const maxItems = 100;
+                const items = group.LineItems.slice(0, maxItems);
+
+                for (const item of items) {
                     const description =
                         item.LineItemExpenseFields?.find(
                             (f: any) => f.Type?.Text === "ITEM"
@@ -124,12 +137,12 @@ function parseTextractResults(expenseResult: any, textResult: any): ReceiptAnaly
                         (f: any) => f.Type?.Text === "PRICE"
                     )?.ValueDetection?.Text;
 
-                    analysis.items?.push({
+                    analysis.items.push({
                         description,
                         price: price ? parseAmount(price) : 0,
                     });
-                });
-            });
+                }
+            }
         }
     }
 
@@ -153,11 +166,22 @@ function parseTextractResults(expenseResult: any, textResult: any): ReceiptAnaly
 }
 
 function extractText(textResult: any): string {
-    return (
-        textResult.Blocks?.filter((block: any) => block.BlockType === "LINE")
-            .map((block: any) => block.Text)
-            .join("\n") || ""
-    );
+    if (!textResult.Blocks || !Array.isArray(textResult.Blocks)) {
+        return "";
+    }
+
+    const maxBlocks = 1000;
+    const blocks = textResult.Blocks.slice(0, maxBlocks);
+
+    const lines: string[] = [];
+    for (let i = 0; i < blocks.length; i++) {
+        const block = blocks[i];
+        if (block && block.BlockType === "LINE" && block.Text) {
+            lines.push(block.Text);
+        }
+    }
+
+    return lines.join("\n");
 }
 
 function parseDate(dateStr: string): string {
@@ -191,14 +215,17 @@ function extractVatFromText(text: string): number | undefined {
 }
 
 function extractDateFromText(text: string): string {
-    const dateMatch = text.match(/\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2,4}/);
+    if (!text || text.length > 10000) {
+        return new Date().toISOString().split("T")[0];
+    }
 
-    if (!dateMatch) {
+    const dateMatch = text.match(/\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2,4}/);
+    if (!dateMatch || dateMatch.index === undefined) {
         return new Date().toISOString().split("T")[0];
     }
 
     const dateStr = dateMatch[0];
-    const dateIndex = dateMatch.index ?? -1;
+    const dateIndex = dateMatch.index;
     const maxDistance = 30;
     let timeMatch: RegExpMatchArray | null = null;
     let timeIndex = -1;
@@ -213,16 +240,20 @@ function extractDateFromText(text: string): string {
     }
 
     if (!timeMatch) {
-        const timeDotRegex = /(\d{1,2})\.(\d{2})/g;
-        let dotMatch;
-        while ((dotMatch = timeDotRegex.exec(text)) !== null) {
-            const hours = parseInt(dotMatch[1], 10);
-            const minutes = parseInt(dotMatch[2], 10);
-            const distance = Math.abs(dotMatch.index - dateIndex);
+        const timeDotMatches = text.matchAll(/(\d{1,2})\.(\d{2})/g);
+        let iterations = 0;
+        const maxIterations = 50;
+
+        for (const match of timeDotMatches) {
+            if (iterations++ >= maxIterations) break;
+
+            const hours = parseInt(match[1], 10);
+            const minutes = parseInt(match[2], 10);
+            const distance = Math.abs((match.index ?? -1) - dateIndex);
 
             if (distance <= maxDistance && hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59) {
-                timeMatch = dotMatch;
-                timeIndex = dotMatch.index;
+                timeMatch = match as RegExpMatchArray;
+                timeIndex = match.index ?? -1;
                 break;
             }
         }
@@ -233,10 +264,12 @@ function extractDateFromText(text: string): string {
     }
 
     let timeStr: string;
-    if (timeMatch[1].includes(':')) {
+    if (timeMatch[1] && timeMatch[1].includes(':')) {
         timeStr = timeMatch[1];
-    } else {
+    } else if (timeMatch[1] && timeMatch[2]) {
         timeStr = timeMatch[1] + ':' + timeMatch[2];
+    } else {
+        return dateStr;
     }
 
     if (timeIndex < dateIndex) {

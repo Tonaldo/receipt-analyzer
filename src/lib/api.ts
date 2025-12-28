@@ -44,11 +44,24 @@ async function getClientId(): Promise<string> {
     return userData.sub;
 }
 
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+    const bytes = new Uint8Array(buffer);
+    const chunkSize = 8192;
+    let binary = '';
+
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+        const chunk = bytes.slice(i, i + chunkSize);
+        binary += String.fromCharCode.apply(null, Array.from(chunk));
+    }
+
+    return btoa(binary);
+}
+
 export async function uploadReceipt(file: File): Promise<Receipt> {
     const clientId = await getClientId();
 
     const arrayBuffer = await file.arrayBuffer();
-    const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
+    const base64 = arrayBufferToBase64(arrayBuffer);
 
     const response = await fetch(`${API_BASE_URL}/receipts/process`, {
         method: 'POST',
