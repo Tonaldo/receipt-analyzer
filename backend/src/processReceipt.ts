@@ -38,9 +38,7 @@ export const handler = async (
 
         await updateReceiptStatus(receipt.id, receipt.clientId, "processing", publicUrl);
 
-        processReceiptAsync(receipt.id, receipt.clientId, s3Key).catch(() => {
-            // Error handling is done inside processReceiptAsync
-        });
+        await processReceiptAsync(receipt.id, receipt.clientId, s3Key);
 
         return {
             statusCode: 200,

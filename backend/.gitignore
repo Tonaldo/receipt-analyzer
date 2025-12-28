@@ -3,4 +3,4 @@ dist/
 .serverless/
 .env
 *.log
-
+*.zip
