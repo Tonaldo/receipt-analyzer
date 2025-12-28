@@ -59,6 +59,7 @@ const AppContent: Component = () => {
             window.history.pushState({}, '', url);
             setCurrentView('receipts');
             setReceiptId(null);
+            loadReceipts(true);
         } else if (view === 'receipt-detail' && id) {
             window.history.pushState({}, '', `/app/receipts/${id}`);
             setCurrentView('receipt-detail');

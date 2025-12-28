@@ -51,7 +51,7 @@ const FilterBar: Component<FilterBarProps> = (props) => {
                 />
             </div>
 
-            <div class="flex flex-wrap gap-2 w-full lg:w-auto">
+            {/* <div class="flex flex-wrap gap-2 w-full lg:w-auto">
                 <button class="flex items-center gap-2 px-3 py-2.5 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium text-gray-700">
                     <span class="material-symbols-outlined text-[18px] text-gray-400">category</span>
                     Category
@@ -67,7 +67,7 @@ const FilterBar: Component<FilterBarProps> = (props) => {
                     Last 30 Days
                     <span class="material-symbols-outlined text-[18px] text-gray-400">expand_more</span>
                 </button>
-            </div>
+            </div> */}
         </div>
     );
 };

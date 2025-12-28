@@ -38,7 +38,7 @@ const Sidebar: Component<SidebarProps> = (props) => {
                     <span class="material-symbols-outlined text-[24px] text-text-secondary group-hover:text-text-main">receipt_long</span>
                     <span class="text-sm font-medium leading-normal">Receipts</span>
                 </button>
-                <button
+                {/* <button
                     class={`flex items-center gap-3 px-3 py-2 rounded-lg transition-colors group ${props.currentView === 'analytics'
                         ? 'bg-primary/10 text-primary'
                         : 'hover:bg-background-light text-text-main'
@@ -57,7 +57,7 @@ const Sidebar: Component<SidebarProps> = (props) => {
                 >
                     <span class="material-symbols-outlined text-[24px] text-text-secondary group-hover:text-text-main">settings</span>
                     <span class="text-sm font-medium leading-normal">Settings</span>
-                </button>
+                </button> */}
             </nav>
 
             <div class="px-3 py-2 border-t border-border-light">

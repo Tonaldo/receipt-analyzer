@@ -14,20 +14,25 @@ const Receipts: Component<ReceiptsProps> = (props) => {
     const { receipts, loading, error, loadReceipts } = useReceiptsStore();
     const [searchQuery, setSearchQuery] = createSignal('');
 
-    onMount(() => {
-        loadReceipts();
+    const updateSearchFromUrl = () => {
+        const params = new URLSearchParams(window.location.search);
+        const urlQuery = params.get('search') || '';
+        setSearchQuery(urlQuery);
+    };
 
-        const updateSearchFromUrl = () => {
-            const params = new URLSearchParams(window.location.search);
-            const urlQuery = params.get('search') || '';
-            setSearchQuery(urlQuery);
+    onMount(() => {
+        loadReceipts(true);
+        updateSearchFromUrl();
+
+        const handlePopState = () => {
+            updateSearchFromUrl();
+            loadReceipts(true);
         };
 
-        updateSearchFromUrl();
-        window.addEventListener('popstate', updateSearchFromUrl);
+        window.addEventListener('popstate', handlePopState);
 
         return () => {
-            window.removeEventListener('popstate', updateSearchFromUrl);
+            window.removeEventListener('popstate', handlePopState);
         };
     });
 
