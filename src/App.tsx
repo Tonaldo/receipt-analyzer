@@ -1,81 +1,87 @@
 import type { Component } from 'solid-js';
-import { createSignal, onMount, createEffect } from 'solid-js';
-import Dashboard from './components/Dashboard';
-import UploadReceipt from './components/UploadReceipt';
-import Receipts from './components/Receipts';
-import ReceiptDetail from './components/ReceiptDetail';
-import { useReceiptsStore } from './lib/receiptsStore';
-
-type View = 'dashboard' | 'upload' | 'receipts' | 'receipt-detail';
+import { createSignal, onMount, Show } from 'solid-js';
+import AppContent from './AppContent';
+import Login from './components/Login';
+import Register from './components/Register';
+import { getCurrentUser } from './lib/auth';
 
 const App: Component = () => {
-  const [currentView, setCurrentView] = createSignal<View>('dashboard');
-  const [receiptId, setReceiptId] = createSignal<string | null>(null);
-  const { loadReceipts } = useReceiptsStore();
+  const [isAuthenticated, setIsAuthenticated] = createSignal(false);
+  const [checkingAuth, setCheckingAuth] = createSignal(true);
+  const [showRegister, setShowRegister] = createSignal(false);
+  const [registrationSuccess, setRegistrationSuccess] = createSignal(false);
 
-  // Load receipts when app starts
-  onMount(() => {
-    loadReceipts();
-    // Check URL for receipt ID
-    checkUrl();
-    // Listen for URL changes
-    window.addEventListener('popstate', checkUrl);
+  onMount(async () => {
+    await checkAuth();
+    window.addEventListener('popstate', checkAuth);
   });
 
-  const checkUrl = () => {
+  const checkAuth = async () => {
     const path = window.location.pathname;
-    const receiptMatch = path.match(/^\/receipts\/(.+)$/);
+    const user = await getCurrentUser();
 
-    if (receiptMatch) {
-      setReceiptId(receiptMatch[1]);
-      setCurrentView('receipt-detail');
-    } else if (path === '/receipts' || path.startsWith('/receipts')) {
-      setCurrentView('receipts');
-      setReceiptId(null);
-    } else if (path === '/upload') {
-      setCurrentView('upload');
-      setReceiptId(null);
+    if (user) {
+      setIsAuthenticated(true);
+      // If authenticated and on root, redirect to /app
+      if (path === '/') {
+        window.history.replaceState({}, '', '/app');
+      }
     } else {
-      setCurrentView('dashboard');
-      setReceiptId(null);
+      setIsAuthenticated(false);
+      // If not authenticated and on /app, redirect to root
+      if (path.startsWith('/app')) {
+        window.history.replaceState({}, '', '/');
+      }
     }
+
+    setCheckingAuth(false);
   };
 
-  const getSearchQueryFromUrl = () => {
-    const params = new URLSearchParams(window.location.search);
-    return params.get('search') || '';
+  const handleLoginSuccess = async () => {
+    await checkAuth();
+    window.history.pushState({}, '', '/app');
   };
 
-  const handleNavigate = (view: string, id?: string, searchQuery?: string) => {
-    if (view === 'upload') {
-      window.history.pushState({}, '', '/upload');
-      setCurrentView('upload');
-      setReceiptId(null);
-    } else if (view === 'receipts') {
-      const url = searchQuery ? `/receipts?search=${encodeURIComponent(searchQuery)}` : '/receipts';
-      window.history.pushState({}, '', url);
-      setCurrentView('receipts');
-      setReceiptId(null);
-    } else if (view === 'receipt-detail' && id) {
-      window.history.pushState({}, '', `/receipts/${id}`);
-      setCurrentView('receipt-detail');
-      setReceiptId(id);
-    } else if (view === 'dashboard') {
-      window.history.pushState({}, '', '/');
-      setCurrentView('dashboard');
-      setReceiptId(null);
-    }
+  const handleRegisterSuccess = () => {
+    setRegistrationSuccess(true);
+    setShowRegister(false);
   };
 
   return (
-    <>
-      {currentView() === 'dashboard' && <Dashboard onNavigate={handleNavigate} />}
-      {currentView() === 'upload' && <UploadReceipt onNavigate={handleNavigate} />}
-      {currentView() === 'receipts' && <Receipts onNavigate={handleNavigate} />}
-      {currentView() === 'receipt-detail' && receiptId() && (
-        <ReceiptDetail receiptId={receiptId()!} onNavigate={handleNavigate} />
-      )}
-    </>
+    <Show
+      when={!checkingAuth()}
+      fallback={
+        <div class="flex items-center justify-center h-screen bg-gray-50">
+          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+        </div>
+      }
+    >
+      <Show
+        when={isAuthenticated()}
+        fallback={
+          <Show
+            when={showRegister()}
+            fallback={
+              <Login
+                onLoginSuccess={handleLoginSuccess}
+                onNavigateToRegister={() => {
+                  setRegistrationSuccess(false);
+                  setShowRegister(true);
+                }}
+                showSuccessMessage={registrationSuccess()}
+              />
+            }
+          >
+            <Register
+              onRegisterSuccess={handleRegisterSuccess}
+              onNavigateToLogin={() => setShowRegister(false)}
+            />
+          </Show>
+        }
+      >
+        <AppContent />
+      </Show>
+    </Show>
   );
 };
 

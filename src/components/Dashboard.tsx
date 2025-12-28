@@ -10,6 +10,7 @@ import { useReceiptsStore } from '../lib/receiptsStore';
 
 interface DashboardProps {
     onNavigate?: (view: string, id?: string, searchQuery?: string) => void;
+    onLogout?: () => void;
 }
 
 const Dashboard: Component<DashboardProps> = (props) => {
@@ -43,7 +44,7 @@ const Dashboard: Component<DashboardProps> = (props) => {
 
     return (
         <div class="bg-background-light text-text-main font-display overflow-hidden h-screen flex">
-            <Sidebar currentView="dashboard" onNavigate={props.onNavigate} />
+            <Sidebar currentView="dashboard" onNavigate={props.onNavigate} onLogout={props.onLogout} />
 
             <main class="flex-1 flex flex-col h-full relative overflow-hidden">
                 <Header
@@ -54,7 +55,7 @@ const Dashboard: Component<DashboardProps> = (props) => {
                     onSearchSubmit={(query) => props.onNavigate?.('receipts', undefined, query)}
                 />
 
-                <div class="flex-1 overflow-y-auto p-6 md:p-8 space-y-8">
+                <div class="flex-1 overflow-y-auto p-6 md:p-8 pb-20 md:pb-8 space-y-8">
                     <div class="md:hidden">
                         <div class="flex w-full h-12 items-center rounded-xl bg-white border border-gray-200 shadow-sm transition-all duration-200 focus-within:border-primary focus-within:shadow-md focus-within:shadow-primary/10">
                             <div class="px-4 text-gray-400 flex items-center justify-center">

@@ -20,7 +20,6 @@ export const handler = async (
 
         const receipts = await getReceiptsByClientId(clientId);
 
-        // Calculate total spent from all receipts
         const totalSpent = receipts.reduce((sum, receipt) => {
             const total = receipt.analysis?.total || 0;
             return sum + total;
@@ -38,7 +37,6 @@ export const handler = async (
             }),
         };
     } catch (error) {
-        console.error("Error:", error);
         return {
             statusCode: 500,
             headers: {
@@ -51,4 +49,3 @@ export const handler = async (
         };
     }
 };
-

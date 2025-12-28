@@ -1,8 +1,10 @@
 import type { Component } from 'solid-js';
+import UserProfile from './UserProfile';
 
 interface SidebarProps {
     currentView?: string;
     onNavigate?: (view: string) => void;
+    onLogout?: () => void;
 }
 
 const Sidebar: Component<SidebarProps> = (props) => {
@@ -58,16 +60,8 @@ const Sidebar: Component<SidebarProps> = (props) => {
                 </button>
             </nav>
 
-            <div class="p-4 border-t border-border-light">
-                <div class="flex items-center gap-3 p-2 rounded-lg hover:bg-background-light cursor-pointer transition-colors">
-                    <div class="size-10 rounded-full bg-gray-200 flex items-center justify-center">
-                        <span class="material-symbols-outlined text-text-secondary">account_circle</span>
-                    </div>
-                    <div class="flex flex-col overflow-hidden">
-                        <p class="text-text-main text-sm font-bold truncate">User</p>
-                        <p class="text-text-secondary text-xs truncate">user@example.com</p>
-                    </div>
-                </div>
+            <div class="px-3 py-2 border-t border-border-light">
+                <UserProfile onLogout={props.onLogout} />
             </div>
         </aside>
     );

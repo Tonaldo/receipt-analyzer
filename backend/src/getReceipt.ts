@@ -41,7 +41,6 @@ export const handler = async (
             body: JSON.stringify(receipt),
         };
     } catch (error) {
-        console.error("Error:", error);
         return {
             statusCode: 500,
             headers: {
@@ -54,4 +53,3 @@ export const handler = async (
         };
     }
 };
-

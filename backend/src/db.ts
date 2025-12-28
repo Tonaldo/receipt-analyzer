@@ -93,7 +93,6 @@ export async function getReceipt(
 export async function getReceiptsByClientId(
     clientId: string
 ): Promise<Receipt[]> {
-    console.log("Getting receipts by client ID:", clientId);
     const result = await dynamoClient.send(
         new QueryCommand({
             TableName: RECEIPTS_TABLE,
@@ -104,8 +103,6 @@ export async function getReceiptsByClientId(
             ConsistentRead: true,
         })
     );
-
-    console.log("Receipts:", JSON.stringify(result.Items, null, 2));
 
     return (result.Items || []).map((item: any) => {
         const { PK, SK, ...receipt } = item;
@@ -118,7 +115,6 @@ export async function updateReceiptAnalysis(
     clientId: string,
     analysis: ReceiptAnalysis
 ): Promise<Receipt | null> {
-    console.log("Updating receipt analysis:", id, clientId, analysis);
     const result = await dynamoClient.send(
         new UpdateCommand({
             TableName: RECEIPTS_TABLE,
@@ -190,4 +186,3 @@ export async function updateReceiptStatus(
         })
     );
 }
-

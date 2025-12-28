@@ -5,21 +5,16 @@ import type { ReceiptData } from '../components/ReceiptRow';
 const STORAGE_KEY = 'receipt-analyzer-receipts';
 const STORAGE_TIMESTAMP_KEY = 'receipt-analyzer-receipts-timestamp';
 const STORAGE_TOTAL_SPENT_KEY = 'receipt-analyzer-total-spent';
-const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
-
+const CACHE_DURATION = 5 * 60 * 1000;
 
 export function extractDateAndTime(date: string): { date: Date, time: string } {
     let receiptDate: Date;
     let extractedTime: string = '';
 
     if (date) {
-        // Parse date and time from a string like "20/12/2025 17:05"
-        const d = date;
-        const [datePart, timePart] = d.split(' ');
+        const [datePart, timePart] = date.split(' ');
 
-        // datePart: "20/12/2025"; timePart: "17:05" (optional)
         if (datePart) {
-            // Convert "20/12/2025" -> "2025-12-20"
             const [day, month, year] = datePart.split('/');
             if (day && month && year) {
                 receiptDate = new Date(`${year}-${month}-${day}${timePart ? "T" + timePart : ""}`);
@@ -51,7 +46,6 @@ function convertReceiptToReceiptData(receipt: Receipt): ReceiptData {
         ? `€${receipt.analysis.total.toFixed(2)}`
         : '€0.00';
 
-    // Map status
     let status: 'approved' | 'processing' | 'rejected';
     if (receipt.status === 'done') {
         status = 'approved';
@@ -61,7 +55,6 @@ function convertReceiptToReceiptData(receipt: Receipt): ReceiptData {
         status = 'processing';
     }
 
-    // Category (could be enhanced later)
     const category = 'General';
     const categoryColor = 'bg-gray-100 text-gray-800';
 
@@ -96,7 +89,7 @@ function loadReceiptsFromStorage(): { receipts: ReceiptData[], totalSpent: numbe
             }
         }
     } catch (error) {
-        console.error('Failed to load receipts from storage:', error);
+        // Silent fail
     }
     return { receipts: [], totalSpent: 0 };
 }
@@ -107,7 +100,7 @@ function saveReceiptsToStorage(receipts: ReceiptData[], totalSpent: number) {
         localStorage.setItem(STORAGE_TIMESTAMP_KEY, Date.now().toString());
         localStorage.setItem(STORAGE_TOTAL_SPENT_KEY, totalSpent.toString());
     } catch (error) {
-        console.error('Failed to save receipts to storage:', error);
+        // Silent fail
     }
 }
 
@@ -119,7 +112,6 @@ const [error, setError] = createSignal<string | null>(null);
 
 export function useReceiptsStore() {
     const loadReceipts = async (forceRefresh = false) => {
-        // Use cache if available and not forcing refresh
         if (!forceRefresh) {
             const cached = loadReceiptsFromStorage();
             if (cached.receipts.length > 0) {
@@ -134,7 +126,6 @@ export function useReceiptsStore() {
 
         try {
             const response = await getReceipts();
-            console.log("RESPONSE", response);
             const convertedReceipts = response.receipts.map(convertReceiptToReceiptData);
             setReceipts(convertedReceipts);
             setTotalSpent(response.totalSpent);
@@ -142,9 +133,7 @@ export function useReceiptsStore() {
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : 'Failed to load receipts';
             setError(errorMessage);
-            console.error('Failed to load receipts:', err);
 
-            // Fallback to cached data if available
             const cached = loadReceiptsFromStorage();
             if (cached.receipts.length > 0) {
                 setReceipts(cached.receipts);
@@ -161,7 +150,6 @@ export function useReceiptsStore() {
         const converted = convertReceiptToReceiptData(receipt);
         setReceipts(prev => {
             const updated = [converted, ...prev];
-            // Recalculate totalSpent when adding a receipt
             const newTotalSpent = updated.reduce((sum, r) => {
                 const amount = parseFloat(r.amount.replace('€', '')) || 0;
                 return sum + amount;
@@ -176,7 +164,6 @@ export function useReceiptsStore() {
         const converted = convertReceiptToReceiptData(receipt);
         setReceipts(prev => {
             const updated = prev.map(r => r.id === receipt.id ? converted : r);
-            // Recalculate totalSpent when updating a receipt
             const newTotalSpent = updated.reduce((sum, r) => {
                 const amount = parseFloat(r.amount.replace('€', '')) || 0;
                 return sum + amount;
@@ -198,4 +185,3 @@ export function useReceiptsStore() {
         updateReceipt,
     };
 }
-

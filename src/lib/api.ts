@@ -1,3 +1,5 @@
+import { getUserDataFromStorage, getUserAttributes } from './auth';
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://xb1lnsps2e.execute-api.us-east-1.amazonaws.com/dev';
 
 export interface Receipt {
@@ -28,17 +30,22 @@ export interface ReceiptItem {
     price?: number;
 }
 
-function getClientId(): string {
-    let clientId = localStorage.getItem('receipt-analyzer-client-id');
-    if (!clientId) {
-        clientId = `client-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-        localStorage.setItem('receipt-analyzer-client-id', clientId);
+async function getClientId(): Promise<string> {
+    const cachedUserData = getUserDataFromStorage();
+    if (cachedUserData?.sub) {
+        return cachedUserData.sub;
     }
-    return clientId;
+
+    const userData = await getUserAttributes();
+    if (!userData || !userData.sub) {
+        throw new Error('User not authenticated. Please log in.');
+    }
+
+    return userData.sub;
 }
 
 export async function uploadReceipt(file: File): Promise<Receipt> {
-    const clientId = getClientId();
+    const clientId = await getClientId();
 
     const arrayBuffer = await file.arrayBuffer();
     const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
@@ -70,7 +77,7 @@ export interface GetReceiptsResponse {
 }
 
 export async function getReceipts(): Promise<GetReceiptsResponse> {
-    const clientId = getClientId();
+    const clientId = await getClientId();
     const response = await fetch(`${API_BASE_URL}/receipts?clientId=${encodeURIComponent(clientId)}`);
 
     if (!response.ok) {
@@ -79,9 +86,7 @@ export async function getReceipts(): Promise<GetReceiptsResponse> {
 
     const data = await response.json();
 
-    // Handle both old format (array) and new format (object)
     if (Array.isArray(data)) {
-        // Backward compatibility: calculate totalSpent from array
         const totalSpent = data.reduce((sum, receipt) => {
             return sum + (receipt.analysis?.total || 0);
         }, 0);
@@ -92,7 +97,7 @@ export async function getReceipts(): Promise<GetReceiptsResponse> {
 }
 
 export async function getReceipt(receiptId: string): Promise<Receipt> {
-    const clientId = getClientId();
+    const clientId = await getClientId();
     const response = await fetch(`${API_BASE_URL}/receipts/${receiptId}?clientId=${encodeURIComponent(clientId)}`);
 
     if (!response.ok) {
@@ -103,7 +108,7 @@ export async function getReceipt(receiptId: string): Promise<Receipt> {
 }
 
 export async function updateReceipt(receiptId: string, analysis: ReceiptAnalysis): Promise<Receipt> {
-    const clientId = getClientId();
+    const clientId = await getClientId();
     const response = await fetch(`${API_BASE_URL}/receipts/${receiptId}?clientId=${encodeURIComponent(clientId)}`, {
         method: 'PATCH',
         headers: {
@@ -119,11 +124,10 @@ export async function updateReceipt(receiptId: string, analysis: ReceiptAnalysis
     return response.json();
 }
 
-// src/lib/api.ts
 export async function downloadReceiptPdf(receiptId: string): Promise<void> {
-    const clientId = getClientId();
+    const clientId = await getClientId();
     const response = await fetch(
-        `${API_BASE_URL}/receipts/${receiptId}/pdf?clientId=${clientId}`
+        `${API_BASE_URL}/receipts/${receiptId}/pdf?clientId=${encodeURIComponent(clientId)}`
     );
     if (!response.ok) {
         throw new Error(`Failed to generate PDF: ${response.statusText}`);
@@ -131,4 +135,19 @@ export async function downloadReceiptPdf(receiptId: string): Promise<void> {
 
     const data = await response.json();
     window.open(data.pdfUrl, '_blank');
+}
+
+export async function deleteReceipt(receiptId: string): Promise<void> {
+    const clientId = await getClientId();
+    const response = await fetch(
+        `${API_BASE_URL}/receipts/${receiptId}?clientId=${encodeURIComponent(clientId)}`,
+        {
+            method: 'DELETE',
+        }
+    );
+
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({ error: 'Delete failed' }));
+        throw new Error(error.error || `Failed to delete receipt: ${response.statusText}`);
+    }
 }

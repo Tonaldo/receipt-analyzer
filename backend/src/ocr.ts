@@ -20,27 +20,16 @@ export async function processReceiptImage(
     s3Bucket: string,
     s3Key: string
 ): Promise<ReceiptAnalysis> {
-    console.log("=== Textract Processing Start ===");
-    console.log("S3 Bucket:", s3Bucket);
-    console.log("S3 Key:", s3Key);
-    console.log("Region:", AWS_REGION);
-    console.log("Timestamp:", new Date().toISOString());
-
-    // Tarkista että S3-objekti on olemassa
     try {
-        console.log("Checking if S3 object exists...");
         await s3Client.send(new HeadObjectCommand({
             Bucket: s3Bucket,
             Key: s3Key,
         }));
-        console.log("S3 object exists and is accessible");
     } catch (error) {
-        console.error("S3 object check failed:", error);
         throw new Error(`S3 object not found or not accessible: ${s3Bucket}/${s3Key}`);
     }
 
     try {
-        console.log("Calling AnalyzeExpenseCommand...");
         const expenseCommand = new AnalyzeExpenseCommand({
             Document: {
                 S3Object: {
@@ -49,29 +38,17 @@ export async function processReceiptImage(
                 },
             },
         });
-        console.log("Expense command params:", JSON.stringify(expenseCommand.input, null, 2));
-        console.log("About to send command to Textract...");
 
-        // Lisää timeout-wrapper
         const expenseResultPromise = textractClient.send(expenseCommand);
         const timeoutPromise = new Promise((_, reject) =>
-            setTimeout(() => reject(new Error("Textract AnalyzeExpense timeout after 120s")), 120000)
+            setTimeout(() => reject(new Error("Textract timeout")), 120000)
         );
 
-        console.log("Textract request sent, waiting for response...");
         const expenseResult = await Promise.race([
             expenseResultPromise,
             timeoutPromise
         ]) as any;
 
-        console.log("AnalyzeExpenseCommand completed successfully");
-        console.log("Response metadata:", expenseResult.$metadata);
-        console.log("ExpenseResult structure:", {
-            hasExpenseDocuments: !!expenseResult.ExpenseDocuments,
-            expenseDocumentsCount: expenseResult.ExpenseDocuments?.length || 0,
-        });
-
-        console.log("Calling DetectDocumentTextCommand...");
         const textCommand = new DetectDocumentTextCommand({
             Document: {
                 S3Object: {
@@ -83,7 +60,7 @@ export async function processReceiptImage(
 
         const textResultPromise = textractClient.send(textCommand);
         const textTimeoutPromise = new Promise((_, reject) =>
-            setTimeout(() => reject(new Error("Textract DetectDocumentText timeout after 120s")), 120000)
+            setTimeout(() => reject(new Error("Textract timeout")), 120000)
         );
 
         const textResult = await Promise.race([
@@ -91,37 +68,8 @@ export async function processReceiptImage(
             textTimeoutPromise
         ]) as any;
 
-        console.log("DetectDocumentTextCommand completed");
-        console.log("TextResult metadata:", textResult.$metadata);
-
-        console.log("Parsing results...");
-        const analysis = parseTextractResults(expenseResult, textResult);
-        console.log("=== Textract Processing Complete ===");
-
-        return analysis;
+        return parseTextractResults(expenseResult, textResult);
     } catch (error) {
-        console.error("=== Textract Error Details ===");
-        console.error("Error occurred at:", new Date().toISOString());
-        console.error("Error type:", error?.constructor?.name);
-        console.error("Error name:", error instanceof Error ? error.name : "Unknown");
-        console.error("Error message:", error instanceof Error ? error.message : String(error));
-
-        if (error && typeof error === 'object') {
-            console.error("Error keys:", Object.keys(error));
-            if ('$metadata' in error) {
-                console.error("Error metadata:", (error as any).$metadata);
-            }
-            if ('Code' in error) {
-                console.error("Error code:", (error as any).Code);
-            }
-            if ('name' in error) {
-                console.error("Error name property:", (error as any).name);
-            }
-        }
-
-        console.error("Full error:", JSON.stringify(error, Object.getOwnPropertyNames(error), 2));
-        console.error("=== End Textract Error ===");
-
         throw new Error(
             `Failed to process receipt: ${error instanceof Error ? error.message : "Unknown error"}`
         );
@@ -133,16 +81,40 @@ function parseTextractResults(expenseResult: any, textResult: any): ReceiptAnaly
         rawText: extractText(textResult),
         confidence: 0.8,
     };
-    console.log("ExpenseResult:", expenseResult);
+
     if (expenseResult.ExpenseDocuments && expenseResult.ExpenseDocuments.length > 0) {
         const expense = expenseResult.ExpenseDocuments[0];
+
+        expense.SummaryFields?.forEach((field: any) => {
+            const type = field.Type?.Text?.toLowerCase();
+            const value = field.ValueDetection?.Text;
+
+            if (!value) return;
+
+            switch (type) {
+                case "vendor_name":
+                case "merchant_name":
+                    analysis.vendor = value;
+                    break;
+                case "receipt_date":
+                case "invoice_date":
+                    analysis.date = parseDate(value);
+                    break;
+                case "total":
+                case "invoice_receipt_total":
+                    analysis.total = parseAmount(value);
+                    break;
+                case "tax":
+                case "vat":
+                    analysis.vat = parseAmount(value);
+                    break;
+            }
+        });
 
         if (expense.LineItemGroups) {
             analysis.items = [];
             expense.LineItemGroups.forEach((group: any) => {
-                console.log("Group:", group);
                 group.LineItems?.forEach((item: any) => {
-                    console.log("Item:", JSON.stringify(item, null, 2));
                     const description =
                         item.LineItemExpenseFields?.find(
                             (f: any) => f.Type?.Text === "ITEM"
@@ -211,9 +183,7 @@ function extractVendorFromText(text: string): string {
 }
 
 function extractVatFromText(text: string): number | undefined {
-
     const vatMatch = text.match(/([0-9]{1,2}(?:[.,][0-9]+)?)\s*%/);
-
     if (vatMatch) {
         return parseFloat(vatMatch[1]);
     }
@@ -222,11 +192,58 @@ function extractVatFromText(text: string): number | undefined {
 
 function extractDateFromText(text: string): string {
     const dateMatch = text.match(/\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2,4}/);
-    const timeMatch = text.match(/(\d{2}:\d{2})/);
-    if (dateMatch) {
-        return dateMatch[0] + (timeMatch ? ` ${timeMatch[1]}` : "");
+
+    if (!dateMatch) {
+        return new Date().toISOString().split("T")[0];
     }
-    return new Date().toISOString().split("T")[0];
+
+    const dateStr = dateMatch[0];
+    const dateIndex = dateMatch.index ?? -1;
+    const maxDistance = 30;
+    let timeMatch: RegExpMatchArray | null = null;
+    let timeIndex = -1;
+
+    const timeMatchColon = text.match(/(\d{1,2}:\d{2})/);
+    if (timeMatchColon && timeMatchColon.index !== undefined) {
+        const distance = Math.abs(timeMatchColon.index - dateIndex);
+        if (distance <= maxDistance) {
+            timeMatch = timeMatchColon;
+            timeIndex = timeMatchColon.index;
+        }
+    }
+
+    if (!timeMatch) {
+        const timeDotRegex = /(\d{1,2})\.(\d{2})/g;
+        let dotMatch;
+        while ((dotMatch = timeDotRegex.exec(text)) !== null) {
+            const hours = parseInt(dotMatch[1], 10);
+            const minutes = parseInt(dotMatch[2], 10);
+            const distance = Math.abs(dotMatch.index - dateIndex);
+
+            if (distance <= maxDistance && hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59) {
+                timeMatch = dotMatch;
+                timeIndex = dotMatch.index;
+                break;
+            }
+        }
+    }
+
+    if (!timeMatch) {
+        return dateStr;
+    }
+
+    let timeStr: string;
+    if (timeMatch[1].includes(':')) {
+        timeStr = timeMatch[1];
+    } else {
+        timeStr = timeMatch[1] + ':' + timeMatch[2];
+    }
+
+    if (timeIndex < dateIndex) {
+        return `${timeStr} ${dateStr}`;
+    } else {
+        return `${dateStr} ${timeStr}`;
+    }
 }
 
 function extractTotalFromText(text: string): number | undefined {
@@ -236,4 +253,3 @@ function extractTotalFromText(text: string): number | undefined {
     }
     return undefined;
 }
-

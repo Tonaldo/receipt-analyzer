@@ -49,7 +49,6 @@ export const handler = async (
             body: JSON.stringify(receipt),
         };
     } catch (error) {
-        console.error("Error:", error);
         return {
             statusCode: 500,
             headers: {
@@ -72,7 +71,6 @@ async function processReceiptAsync(
         const analysis = await processReceiptImage(RECEIPTS_BUCKET, s3Key);
         await updateReceiptAnalysis(receiptId, clientId, analysis);
     } catch (error) {
-        console.error("Processing error:", error);
         await updateReceiptStatus(
             receiptId,
             clientId,
@@ -82,4 +80,3 @@ async function processReceiptAsync(
         );
     }
 }
-

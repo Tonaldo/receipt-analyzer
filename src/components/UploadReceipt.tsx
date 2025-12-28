@@ -7,6 +7,7 @@ import { useReceiptsStore } from '../lib/receiptsStore';
 
 interface UploadReceiptProps {
     onNavigate?: (view: string) => void;
+    onLogout?: () => void;
 }
 
 const UploadReceipt: Component<UploadReceiptProps> = (props) => {
@@ -94,14 +95,12 @@ const UploadReceipt: Component<UploadReceiptProps> = (props) => {
                         setTimeout(checkStatus, 2000);
                     }
                 } catch (error) {
-                    console.error('Status check failed:', error);
                     setTimeout(checkStatus, 2000);
                 }
             };
 
             setTimeout(checkStatus, 2000);
         } catch (error) {
-            console.error('Upload failed:', error);
             setQueueItems(items =>
                 items.map(item =>
                     item.id === queueId ? { ...item, status: 'error' as const } : item
@@ -151,10 +150,10 @@ const UploadReceipt: Component<UploadReceiptProps> = (props) => {
 
     return (
         <div class="bg-background-light text-text-main font-display overflow-hidden h-screen flex">
-            <Sidebar currentView="upload" onNavigate={props.onNavigate} />
+            <Sidebar currentView="upload" onNavigate={props.onNavigate} onLogout={props.onLogout} />
 
             <main class="flex-1 flex flex-col h-full relative overflow-hidden">
-                <div class="flex-1 overflow-y-auto flex justify-center py-10 px-4 md:px-10 lg:px-40">
+                <div class="flex-1 overflow-y-auto flex justify-center py-10 px-4 md:px-10 lg:px-40 pb-20 md:pb-10">
                     <div class="flex flex-col max-w-[960px] flex-1 w-full gap-8">
                         <div class="flex flex-col gap-2">
                             <h1 class="text-4xl font-black leading-tight tracking-[-0.033em] text-[#111418]">Upload Receipt</h1>
@@ -229,4 +228,3 @@ const UploadReceipt: Component<UploadReceiptProps> = (props) => {
 };
 
 export default UploadReceipt;
-

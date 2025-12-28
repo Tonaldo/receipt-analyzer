@@ -7,6 +7,7 @@ import { useReceiptsStore } from '../lib/receiptsStore';
 
 interface ReceiptsProps {
     onNavigate?: (view: string, id?: string, searchQuery?: string) => void;
+    onLogout?: () => void;
 }
 
 const Receipts: Component<ReceiptsProps> = (props) => {
@@ -74,7 +75,7 @@ const Receipts: Component<ReceiptsProps> = (props) => {
             <Sidebar currentView="receipts" onNavigate={props.onNavigate} />
 
             <main class="flex-1 flex flex-col h-full relative overflow-hidden">
-                <div class="flex-1 overflow-y-auto p-6 md:p-8 lg:px-12">
+                <div class="flex-1 overflow-y-auto p-6 md:p-8 lg:px-12 pb-20 md:pb-8">
                     <div class="max-w-[1200px] mx-auto flex flex-col gap-6">
                         <nav class="flex items-center text-sm text-gray-500">
                             <button

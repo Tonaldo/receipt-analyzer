@@ -8,6 +8,7 @@ import { useReceiptsStore, extractDateAndTime } from '../lib/receiptsStore';
 interface ReceiptDetailProps {
     receiptId: string;
     onNavigate?: (view: string) => void;
+    onLogout?: () => void;
 }
 
 const ReceiptDetail: Component<ReceiptDetailProps> = (props) => {
@@ -200,7 +201,7 @@ const ReceiptDetail: Component<ReceiptDetailProps> = (props) => {
 
                     return (
                         <div class="bg-background-light text-text-main font-display overflow-hidden h-screen flex relative">
-                            <Sidebar currentView="receipts" onNavigate={props.onNavigate} />
+                            <Sidebar currentView="receipts" onNavigate={props.onNavigate} onLogout={props.onLogout} />
 
                             <main class="flex-1 flex flex-col px-3 sm:px-4 md:px-6 lg:px-10 py-4 sm:py-6 max-w-[1440px] mx-auto w-full overflow-y-auto pb-20 lg:pb-6">
                                 <div class="flex flex-col gap-3 sm:gap-4 mb-4 sm:mb-6">

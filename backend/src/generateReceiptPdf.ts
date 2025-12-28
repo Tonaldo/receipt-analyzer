@@ -1,4 +1,3 @@
-// backend/src/generateReceiptPdf.ts
 import PDFDocument from 'pdfkit';
 import { Receipt } from './db';
 
@@ -10,35 +9,24 @@ export async function generateReceiptPdf(
         throw new Error('Receipt not found');
     }
 
-    // Luo Promise ENSIN ja rekisteröi eventit
     return new Promise((resolve, reject) => {
         const doc = new PDFDocument({ size: 'A4', margin: 50 });
         const chunks: Buffer[] = [];
 
-        // Rekisteröi eventit ENNEN kuin lisäät sisältöä
         doc.on('data', chunk => chunks.push(chunk));
         doc.on('end', () => {
-            const buffer = Buffer.concat(chunks);
-            console.log('PDF buffer length:', buffer.length);
-            resolve(buffer);
+            resolve(Buffer.concat(chunks));
         });
-        doc.on('error', (error) => {
-            console.error('PDF generation error:', error);
-            reject(error);
-        });
+        doc.on('error', reject);
 
-        // Nyt voit lisätä sisältöä
-        // Header
         doc.fontSize(20).text(receipt.analysis?.vendor || 'Receipt', { align: 'center' });
         doc.moveDown();
 
-        // Receipt info
         doc.fontSize(12);
         doc.text(`Date: ${receipt.analysis?.date || receipt.createdAt}`);
         doc.text(`Receipt ID: ${receipt.id}`);
         doc.moveDown();
 
-        // Line items table
         if (receipt.analysis?.items && receipt.analysis.items.length > 0) {
             doc.fontSize(14).text('Items:', { underline: true });
             doc.moveDown(0.5);
@@ -52,7 +40,6 @@ export async function generateReceiptPdf(
             });
         }
 
-        // Totals
         doc.moveDown();
         doc.fontSize(12);
         if (receipt.analysis?.vat) {
@@ -62,7 +49,6 @@ export async function generateReceiptPdf(
             doc.fontSize(16).text(`Total: €${receipt.analysis.total.toFixed(2)}`, { align: 'right' });
         }
 
-        // Kutsu end() VASTA kun kaikki on valmista
         doc.end();
     });
 }
